@@ -14,6 +14,8 @@ type ServerConfig struct {
 	Restore         bool
 	DatabaseDSN     string
 	Key             string
+	AuditFile       string
+	AuditURL        string
 }
 
 func NewServerConfig() ServerConfig {
@@ -24,6 +26,8 @@ func NewServerConfig() ServerConfig {
 	flag.BoolVar(&cfg.Restore, "r", false, "restore files")
 	flag.StringVar(&cfg.DatabaseDSN, "d", "", "database DSN") // value example postgres://user:password@localhost:5432/postgres
 	flag.StringVar(&cfg.Key, "k", "", "secret key")
+	flag.StringVar(&cfg.AuditFile, "audit-file", "", "audit file path")
+	flag.StringVar(&cfg.AuditURL, "audit-url", "", "audit url")
 	flag.Parse()
 
 	if address, ok := os.LookupEnv("ADDRESS"); ok {
@@ -60,6 +64,14 @@ func NewServerConfig() ServerConfig {
 
 	if key, ok := os.LookupEnv("KEY"); ok {
 		cfg.Key = key
+	}
+
+	if auditFile, ok := os.LookupEnv("AUDIT_FILE"); ok {
+		cfg.AuditFile = auditFile
+	}
+
+	if auditURL, ok := os.LookupEnv("AUDIT_URL"); ok {
+		cfg.AuditURL = auditURL
 	}
 
 	return cfg

@@ -26,10 +26,12 @@ func main() {
 		zap.S().Fatalw("failed to init storage", "error", err)
 	}
 
-	srv := newServer(cfg, store, db, logger)
+	auditor, closeAudit := newAudit(cfg)
+
+	srv := newServer(cfg, store, db, logger, auditor)
 	go runServer(srv)
 
 	<-ctx.Done()
 
-	shutdown(srv, closeStore)
+	shutdown(srv, closeStore, closeAudit)
 }

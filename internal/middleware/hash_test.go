@@ -93,10 +93,10 @@ func TestHashMiddlewareResponse(t *testing.T) {
 			assert.Equal(t, tt.status, rec.Code)
 			assert.Equal(t, tt.body, rec.Body.String())
 			if rec.Header().Get("Content-Type") != "application/json" {
-				t.Errorf("Ответ не содержит ожидаемый content-type")
+				t.Errorf("response does not contain the expected content-type")
 			}
 			if sign.CalcHash(tt.serverKey, []byte(tt.body)) != rec.Header().Get("HashSHA256") {
-				t.Errorf("Ответ не содержит ожидаемый хэш")
+				t.Errorf("response does not contain the expected hash")
 			}
 		})
 	}

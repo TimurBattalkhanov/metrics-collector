@@ -55,12 +55,12 @@ func TestGzipMiddlewareResponse(t *testing.T) {
 			GzipMiddleware(stub).ServeHTTP(rec, req)
 
 			if rec.Code != tt.status {
-				t.Errorf("статус: получили %d, ожидали %d", rec.Code, tt.status)
+				t.Errorf("status: got %d, expected %d", rec.Code, tt.status)
 			}
 
 			isGzip := rec.Header().Get("Content-Encoding") == "gzip"
 			if isGzip != tt.wantGzip {
-				t.Fatalf("Content-Encoding gzip: получили %v, ожидали %v", isGzip, tt.wantGzip)
+				t.Fatalf("Content-Encoding gzip: got %v, expected %v", isGzip, tt.wantGzip)
 			}
 
 			body := rec.Body.Bytes()
@@ -75,7 +75,7 @@ func TestGzipMiddlewareResponse(t *testing.T) {
 				}
 			}
 			if string(body) != tt.body {
-				t.Errorf("тело: получили %q, ожидали %q", body, tt.body)
+				t.Errorf("body: got %q, expected %q", body, tt.body)
 			}
 		})
 	}
@@ -113,10 +113,10 @@ func TestGzipMiddlewareRequest(t *testing.T) {
 			GzipMiddleware(stub).ServeHTTP(rec, req)
 
 			if rec.Code != tt.wantStatus {
-				t.Errorf("статус: получили %d, ожидали %d", rec.Code, tt.wantStatus)
+				t.Errorf("status: got %d, expected %d", rec.Code, tt.wantStatus)
 			}
 			if strings.TrimSpace(gotBody) != tt.wantBody {
-				t.Errorf("тело в хендлере: получили %q, ожидали %q", gotBody, tt.wantBody)
+				t.Errorf("body in handler: got %q, expected %q", gotBody, tt.wantBody)
 			}
 		})
 	}
