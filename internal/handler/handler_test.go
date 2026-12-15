@@ -9,7 +9,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/TimurBattalkhanov/metrics-collector/internal/audit"
 	"github.com/TimurBattalkhanov/metrics-collector/internal/repository"
 	"github.com/TimurBattalkhanov/metrics-collector/internal/sign"
 	"github.com/stretchr/testify/assert"
@@ -39,7 +41,7 @@ func TestUpdateHandler(t *testing.T) {
 			defer res.Body.Close()
 
 			if res.StatusCode != tt.wantStatus {
-				t.Errorf("получили %d, ожидали %d", res.StatusCode, tt.wantStatus)
+				t.Errorf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
 			}
 		})
 	}
@@ -72,14 +74,14 @@ func TestGetHandler(t *testing.T) {
 			defer res.Body.Close()
 
 			if res.StatusCode != tt.wantStatus {
-				t.Errorf("получили %d, ожидали %d", res.StatusCode, tt.wantStatus)
+				t.Errorf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
 			}
 			body, err := io.ReadAll(res.Body)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if string(body) != tt.wantBody {
-				t.Errorf("тело: получили %q, ожидали %q", body, tt.wantBody)
+				t.Errorf("body: got %q, expected %q", body, tt.wantBody)
 			}
 		})
 	}
@@ -106,11 +108,11 @@ func TestDefaultHandler_ReturnTableWithMetrics(t *testing.T) {
 	}
 
 	if http.StatusOK != res.StatusCode {
-		t.Errorf("статус: получили %d, ожидали %d", res.StatusCode, http.StatusOK)
+		t.Errorf("status: got %d, expected %d", res.StatusCode, http.StatusOK)
 	}
 
 	if string(body) != wantBody {
-		t.Errorf("тело: получили %q, ожидали %q", body, wantBody)
+		t.Errorf("body: got %q, expected %q", body, wantBody)
 	}
 }
 
@@ -140,12 +142,12 @@ func TestUpdatePostHandler(t *testing.T) {
 			defer res.Body.Close()
 
 			if res.StatusCode != tt.wantStatus {
-				t.Errorf("получили %d, ожидали %d", res.StatusCode, tt.wantStatus)
+				t.Errorf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
 			}
 
 			if http.StatusOK == tt.wantStatus {
 				if res.Header.Get("Content-Type") != "application/json" {
-					t.Errorf("Ожидали Content-Type %q, а получили %q", "application/json", res.Header.Get("Content-Type"))
+					t.Errorf("expected Content-Type %q, got %q", "application/json", res.Header.Get("Content-Type"))
 				}
 				if strings.Contains(tt.body, `"type":"counter"`) {
 					counters, err := store.GetCounters(ctx)
@@ -153,7 +155,7 @@ func TestUpdatePostHandler(t *testing.T) {
 						t.Fatal(err)
 					}
 					if len(counters) == 0 {
-						t.Errorf("Ожидалась 1 запись counter, а получили %d", 0)
+						t.Errorf("expected 1 counter record, got %d", 0)
 					}
 				}
 				if strings.Contains(tt.body, `"type":"gauge"`) {
@@ -162,7 +164,7 @@ func TestUpdatePostHandler(t *testing.T) {
 						t.Fatal(err)
 					}
 					if len(gauges) == 0 {
-						t.Errorf("Ожидалась 1 запись gauge, а получили %d", 0)
+						t.Errorf("expected 1 gauge record, got %d", 0)
 					}
 				}
 			}
@@ -200,12 +202,12 @@ func TestValuePostHandler(t *testing.T) {
 			defer res.Body.Close()
 
 			if res.StatusCode != tt.wantStatus {
-				t.Errorf("получили %d, ожидали %d", res.StatusCode, tt.wantStatus)
+				t.Errorf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
 			}
 
 			if http.StatusOK == tt.wantStatus {
 				if res.Header.Get("Content-Type") != "application/json" {
-					t.Errorf("Ожидали Content-Type %q, а получили %q", "application/json", res.Header.Get("Content-Type"))
+					t.Errorf("expected Content-Type %q, got %q", "application/json", res.Header.Get("Content-Type"))
 				}
 
 				body, err := io.ReadAll(res.Body)
@@ -276,10 +278,10 @@ func TestBatchUpdatePostHandler(t *testing.T) {
 			defer res.Body.Close()
 
 			if res.StatusCode != tt.wantStatus {
-				t.Errorf("получили %d, ожидали %d", res.StatusCode, tt.wantStatus)
+				t.Errorf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
 			}
 			if http.StatusOK == tt.wantStatus && res.Header.Get("Content-Type") != "application/json" {
-				t.Errorf("Ожидали Content-Type %q, а получили %q", "application/json", res.Header.Get("Content-Type"))
+				t.Errorf("expected Content-Type %q, got %q", "application/json", res.Header.Get("Content-Type"))
 			}
 
 			gauges, err := store.GetGauges(ctx)
@@ -312,7 +314,7 @@ func TestRouter_SignedGzipRequest(t *testing.T) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		t.Fatalf("получили %d, ожидали %d", res.StatusCode, http.StatusOK)
+		t.Fatalf("got status %d, expected %d", res.StatusCode, http.StatusOK)
 	}
 
 	gauges, err := store.GetGauges(ctx)
@@ -342,10 +344,10 @@ func TestRouter_SignedGzipResponse(t *testing.T) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		t.Fatalf("получили %d, ожидали %d", res.StatusCode, http.StatusOK)
+		t.Fatalf("got status %d, expected %d", res.StatusCode, http.StatusOK)
 	}
 	if res.Header.Get("Content-Encoding") != "gzip" {
-		t.Fatalf("Content-Encoding: ожидали %q, получили %q", "gzip", res.Header.Get("Content-Encoding"))
+		t.Fatalf("Content-Encoding: expected %q, got %q", "gzip", res.Header.Get("Content-Encoding"))
 	}
 
 	gzr, err := gzip.NewReader(res.Body)
@@ -359,10 +361,10 @@ func TestRouter_SignedGzipResponse(t *testing.T) {
 	}
 
 	if !strings.Contains(string(body), "12.5") {
-		t.Fatalf("в ответе нет значения метрики: %s", body)
+		t.Fatalf("response does not contain the metric value: %s", body)
 	}
 	if got, want := res.Header.Get("HashSHA256"), sign.CalcHash(key, body); got != want {
-		t.Errorf("HashSHA256: ожидали %s, получили %s", want, got)
+		t.Errorf("HashSHA256: expected %s, got %s", want, got)
 	}
 }
 
@@ -379,10 +381,10 @@ func TestRouter_EmptyKey(t *testing.T) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		t.Fatalf("получили %d, ожидали %d", res.StatusCode, http.StatusOK)
+		t.Fatalf("got status %d, expected %d", res.StatusCode, http.StatusOK)
 	}
 	if got := res.Header.Get("HashSHA256"); got != "" {
-		t.Errorf("HashSHA256 не должен ставиться без ключа, получили %q", got)
+		t.Errorf("HashSHA256 must not be set without a key, got %q", got)
 	}
 
 	gauges, err := store.GetGauges(ctx)
@@ -390,6 +392,83 @@ func TestRouter_EmptyKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	assert.Equal(t, map[string]float64{"Alloc": 12.5}, gauges)
+}
+
+type fakeAuditObserver struct {
+	events []audit.Event
+}
+
+func (f *fakeAuditObserver) Update(event audit.Event) error {
+	f.events = append(f.events, event)
+	return nil
+}
+
+func TestRouter_Audit(t *testing.T) {
+	tests := []struct {
+		name        string
+		method      string
+		path        string
+		body        string
+		wantStatus  int
+		wantMetrics []string
+	}{
+		{"Update by URL", http.MethodPost, "/update/gauge/Alloc/12.5", "", http.StatusOK, []string{"Alloc"}},
+		{"Update by JSON", http.MethodPost, "/update", `{"id":"PollCount","type":"counter","delta":3}`, http.StatusOK, []string{"PollCount"}},
+		{
+			"Batch update", http.MethodPost, "/updates",
+			`[{"id":"Alloc","type":"gauge","value":12.5},{"id":"PollCount","type":"counter","delta":3}]`,
+			http.StatusOK, []string{"Alloc", "PollCount"},
+		},
+		{"Empty batch", http.MethodPost, "/updates", `[]`, http.StatusOK, []string{}},
+		{"Invalid value by URL", http.MethodPost, "/update/gauge/Alloc/none", "", http.StatusBadRequest, nil},
+		{"Unknown type by JSON", http.MethodPost, "/update", `{"id":"x","type":"unknown","delta":1}`, http.StatusBadRequest, nil},
+		{"Invalid batch", http.MethodPost, "/updates", `[{"id":"Alloc","type":"gauge"}]`, http.StatusBadRequest, nil},
+		{"Read by URL is not audited", http.MethodGet, "/value/gauge/Stored", "", http.StatusOK, nil},
+		{"Read by JSON is not audited", http.MethodPost, "/value", `{"id":"Stored","type":"gauge"}`, http.StatusOK, nil},
+		{"Ping is not audited", http.MethodGet, "/ping", "", http.StatusOK, nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := repository.NewMemStorage()
+			store.UpdateGauge(context.Background(), "Stored", 1)
+
+			observer := &fakeAuditObserver{}
+			auditor := &audit.RequestAudit{}
+			auditor.Register(observer)
+
+			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
+			req.RemoteAddr = "192.168.0.42:54321"
+			rec := httptest.NewRecorder()
+
+			before := time.Now().Unix()
+			NewRouter(store, nil, zap.NewNop().Sugar(), auditor, "").ServeHTTP(rec, req)
+			after := time.Now().Unix()
+
+			res := rec.Result()
+			defer res.Body.Close()
+
+			if res.StatusCode != tt.wantStatus {
+				t.Fatalf("got status %d, expected %d", res.StatusCode, tt.wantStatus)
+			}
+
+			if tt.wantMetrics == nil {
+				if len(observer.events) != 0 {
+					t.Fatalf("expected no audit events, got %v", observer.events)
+				}
+				return
+			}
+
+			if len(observer.events) != 1 {
+				t.Fatalf("expected 1 audit event, got %d", len(observer.events))
+			}
+			event := observer.events[0]
+			assert.Equal(t, tt.wantMetrics, event.Metrics)
+			assert.Equal(t, "192.168.0.42", event.IPAddress)
+			assert.GreaterOrEqual(t, event.Timestamp, before)
+			assert.LessOrEqual(t, event.Timestamp, after)
+		})
+	}
 }
 
 func prepareServerAndRequest(storage repository.Storage, method string, path string, body io.Reader, key string, headers map[string]string) *http.Response {
@@ -401,7 +480,7 @@ func prepareServerAndRequest(storage repository.Storage, method string, path str
 
 	logger := zap.NewNop().Sugar()
 
-	NewRouter(storage, nil, logger, key).ServeHTTP(rec, req)
+	NewRouter(storage, nil, logger, &audit.RequestAudit{}, key).ServeHTTP(rec, req)
 
 	return rec.Result()
 }

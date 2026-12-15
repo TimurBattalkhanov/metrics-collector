@@ -76,7 +76,7 @@ func TestStoreConcurrentAccess(t *testing.T) {
 		wg.Go(func() {
 			for range iterations {
 				gauges, pollCount := s.Snapshot()
-				gauges["Alloc"] = -1 // пишем в копию, гонки быть не должно
+				gauges["Alloc"] = -1 // writing to a copy, there must be no data race
 
 				mu.Lock()
 				total += pollCount

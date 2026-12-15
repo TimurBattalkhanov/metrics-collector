@@ -6,9 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
+	"time"
 
+	"github.com/TimurBattalkhanov/metrics-collector/internal/audit"
 	middlewares "github.com/TimurBattalkhanov/metrics-collector/internal/middleware"
 	models "github.com/TimurBattalkhanov/metrics-collector/internal/model"
 	"github.com/TimurBattalkhanov/metrics-collector/internal/repository"
@@ -17,7 +20,7 @@ import (
 	"go.uber.org/zap"
 )
 
-func NewRouter(s repository.Storage, db *sql.DB, logger *zap.SugaredLogger, key string) http.Handler {
+func NewRouter(s repository.Storage, db *sql.DB, logger *zap.SugaredLogger, auditor *audit.RequestAudit, key string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middlewares.HTTPLogging(logger))
 	r.Use(middlewares.GzipMiddleware)
@@ -28,14 +31,14 @@ func NewRouter(s repository.Storage, db *sql.DB, logger *zap.SugaredLogger, key 
 	r.Get("/", DefaultHandler(s))
 	r.Get("/value/{type}/{name}", GetHandler(s))
 	r.Get("/ping", PingHandler(db))
-	r.Post("/update/{type}/{name}/{value}", UpdateHandler(s))
-	r.Post("/update", UpdatePostHandler(s))
+	r.Post("/update/{type}/{name}/{value}", UpdateHandler(s, auditor))
+	r.Post("/update", UpdatePostHandler(s, auditor))
 	r.Post("/value", ValuePostHandler(s))
-	r.Post("/updates", BatchUpdatePostHandler(s))
+	r.Post("/updates", BatchUpdatePostHandler(s, auditor))
 	return r
 }
 
-func UpdateHandler(s repository.Storage) http.HandlerFunc {
+func UpdateHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
 		metricType := chi.URLParam(r, "type")
@@ -72,6 +75,8 @@ func UpdateHandler(s repository.Storage) http.HandlerFunc {
 
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
+
+		notifyAudit(auditor, r, []string{name})
 	}
 }
 
@@ -148,7 +153,7 @@ func DefaultHandler(s repository.Storage) http.HandlerFunc {
 	}
 }
 
-func UpdatePostHandler(s repository.Storage) http.HandlerFunc {
+func UpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req models.Metrics
 		dec := json.NewDecoder(r.Body)
@@ -196,6 +201,8 @@ func UpdatePostHandler(s repository.Storage) http.HandlerFunc {
 			zap.L().Error("error encoding response", zap.Error(err))
 			return
 		}
+
+		notifyAudit(auditor, r, []string{name})
 	}
 }
 
@@ -249,7 +256,7 @@ func ValuePostHandler(s repository.Storage) http.HandlerFunc {
 	}
 }
 
-func BatchUpdatePostHandler(s repository.Storage) http.HandlerFunc {
+func BatchUpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var metrics []models.Metrics
 		dec := json.NewDecoder(r.Body)
@@ -288,6 +295,13 @@ func BatchUpdatePostHandler(s repository.Storage) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		zap.L().Info("sending HTTP 200 response")
+
+		ids := make([]string, 0, len(metrics))
+		for _, m := range metrics {
+			ids = append(ids, m.ID)
+		}
+
+		notifyAudit(auditor, r, ids)
 	}
 }
 
@@ -305,4 +319,17 @@ func PingHandler(db *sql.DB) http.HandlerFunc {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 	}
+}
+
+func notifyAudit(auditor *audit.RequestAudit, r *http.Request, metrics []string) {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+
+	auditor.Notify(audit.Event{
+		Timestamp: time.Now().Unix(),
+		Metrics:   metrics,
+		IPAddress: host,
+	})
 }
