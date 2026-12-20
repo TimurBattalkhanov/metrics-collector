@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"net/http"
+	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
@@ -30,6 +32,13 @@ func main() {
 
 	srv := newServer(cfg, store, db, logger, auditor)
 	go runServer(srv)
+
+	go func() {
+		err := http.ListenAndServe("localhost:6060", nil)
+		if err != nil {
+			zap.S().Errorw("failed to start profiling http server", "error", err)
+		}
+	}()
 
 	<-ctx.Done()
 

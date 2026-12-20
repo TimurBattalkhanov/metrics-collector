@@ -1,0 +1,37 @@
+goos: darwin
+goarch: arm64
+pkg: github.com/TimurBattalkhanov/metrics-collector/internal/agent
+cpu: Apple M4 Pro
+BenchmarkBuildBatch-14          	 1378492	       880.7 ns/op	    4648 B/op	      35 allocs/op
+BenchmarkGzipCompressBody-14    	   13065	     89782 ns/op	 1082435 B/op	      34 allocs/op
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/agent	4.509s
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/audit	0.305s
+goos: darwin
+goarch: arm64
+pkg: github.com/TimurBattalkhanov/metrics-collector/internal/handler
+cpu: Apple M4 Pro
+BenchmarkUpdatePostHandler-14         	  500509	      2300 ns/op	    7441 B/op	      38 allocs/op
+BenchmarkBatchUpdatePostHandler-14    	   71299	     16856 ns/op	   21678 B/op	     125 allocs/op
+BenchmarkValuePostHandler-14          	  574352	      2094 ns/op	    7410 B/op	      36 allocs/op
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/handler	4.084s
+goos: darwin
+goarch: arm64
+pkg: github.com/TimurBattalkhanov/metrics-collector/internal/middleware
+cpu: Apple M4 Pro
+BenchmarkGzipMiddleware-14    	  158970	      7506 ns/op	   14943 B/op	      30 allocs/op
+BenchmarkHashMiddleware-14    	  506941	      2278 ns/op	    9085 B/op	      50 allocs/op
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/middleware	2.743s
+goos: darwin
+goarch: arm64
+pkg: github.com/TimurBattalkhanov/metrics-collector/internal/repository
+cpu: Apple M4 Pro
+BenchmarkMemStorageUpdateBatch-14    	 3434492	       346.5 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemStorageGetGauges-14      	 1523508	       778.5 ns/op	    1880 B/op	       4 allocs/op
+BenchmarkFileStorageSave-14          	    8516	    126289 ns/op	   11627 B/op	      57 allocs/op
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/repository	5.600s
+goos: darwin
+goarch: arm64
+pkg: github.com/TimurBattalkhanov/metrics-collector/internal/sign
+cpu: Apple M4 Pro
+BenchmarkCalcHash-14    	 1000000	      1002 ns/op	     624 B/op	       9 allocs/op
+ok  	github.com/TimurBattalkhanov/metrics-collector/internal/sign	1.287s
