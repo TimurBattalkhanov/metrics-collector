@@ -10,11 +10,13 @@ import (
 
 var _ RequestObserver = (*HTTPObserver)(nil)
 
+// HTTPObserver отправляет события аудита на внешний сервис по HTTP.
 type HTTPObserver struct {
 	client http.Client
 	url    string
 }
 
+// NewHTTPObserver создаёт получателя, который шлёт события на url.
 func NewHTTPObserver(url string) *HTTPObserver {
 	return &HTTPObserver{
 		client: http.Client{
@@ -24,6 +26,7 @@ func NewHTTPObserver(url string) *HTTPObserver {
 	}
 }
 
+// Update отправляет событие POST-запросом в JSON; ответ не 2xx считается ошибкой.
 func (h *HTTPObserver) Update(event Event) error {
 	body, err := json.Marshal(event)
 	if err != nil {

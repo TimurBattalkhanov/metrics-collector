@@ -35,6 +35,7 @@ func (h *hashWriter) Write(p []byte) (int, error) {
 	return h.buf.Write(p)
 }
 
+// HashMiddleware проверяет подпись запроса из заголовка HashSHA256 и подписывает ответ ключом key.
 func HashMiddleware(key string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

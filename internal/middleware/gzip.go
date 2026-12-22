@@ -1,3 +1,4 @@
+// Package middleware содержит middleware HTTP-сервера: логирование, gzip и проверку подписи.
 package middleware
 
 import (
@@ -90,6 +91,7 @@ func (c *compressReader) Close() error {
 	return c.r.Close()
 }
 
+// GzipMiddleware распаковывает gzip-тело запроса и сжимает JSON- и HTML-ответы, если клиент принимает gzip.
 func GzipMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ow := w

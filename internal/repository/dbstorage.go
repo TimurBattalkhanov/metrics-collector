@@ -15,10 +15,12 @@ import (
 
 var retryDelays = []time.Duration{time.Second, 3 * time.Second, 5 * time.Second}
 
+// DBStorage хранит метрики в PostgreSQL и повторяет запрос при временных ошибках.
 type DBStorage struct {
 	db *sql.DB
 }
 
+// NewDBStorage применяет миграции и создаёт хранилище поверх db.
 func NewDBStorage(db *sql.DB) (*DBStorage, error) {
 	err := migrations.Apply(db)
 	if err != nil {
@@ -29,6 +31,7 @@ func NewDBStorage(db *sql.DB) (*DBStorage, error) {
 	}, nil
 }
 
+// UpdateGauge заменяет значение метрики типа Gauge и возвращает его.
 func (dbs *DBStorage) UpdateGauge(ctx context.Context, id string, value float64) (float64, error) {
 	err := withRetry(ctx, func() error {
 		_, err := dbs.db.ExecContext(ctx, "INSERT INTO metrics (id, value, mtype) VALUES ($1, $2, $3) ON CONFLICT(id, mtype) DO "+
@@ -42,6 +45,7 @@ func (dbs *DBStorage) UpdateGauge(ctx context.Context, id string, value float64)
 	return value, nil
 }
 
+// UpdateCounter прибавляет delta к метрике типа Counter и возвращает сумму.
 func (dbs *DBStorage) UpdateCounter(ctx context.Context, id string, delta int64) (int64, error) {
 	var total int64
 	err := withRetry(ctx, func() error {
@@ -56,6 +60,7 @@ func (dbs *DBStorage) UpdateCounter(ctx context.Context, id string, delta int64)
 	return total, nil
 }
 
+// GetGauges возвращает все метрики типа Gauge в виде имя - значение.
 func (dbs *DBStorage) GetGauges(ctx context.Context) (map[string]float64, error) {
 	var metrics map[string]float64
 
@@ -87,6 +92,7 @@ func (dbs *DBStorage) GetGauges(ctx context.Context) (map[string]float64, error)
 	return metrics, nil
 }
 
+// GetCounters возвращает все метрики типа Counter в виде имя - значение.
 func (dbs *DBStorage) GetCounters(ctx context.Context) (map[string]int64, error) {
 	var metrics map[string]int64
 	err := withRetry(ctx, func() error {
@@ -116,6 +122,7 @@ func (dbs *DBStorage) GetCounters(ctx context.Context) (map[string]int64, error)
 	return metrics, nil
 }
 
+// GetGauge возвращает значение метрики типа Gauge и false, если её нет.
 func (dbs *DBStorage) GetGauge(ctx context.Context, name string) (float64, bool, error) {
 	var value float64
 	var found bool
@@ -139,6 +146,7 @@ func (dbs *DBStorage) GetGauge(ctx context.Context, name string) (float64, bool,
 	return value, found, nil
 }
 
+// GetCounter возвращает значение метрики типа Counter и false, если её нет.
 func (dbs *DBStorage) GetCounter(ctx context.Context, name string) (int64, bool, error) {
 	var delta int64
 	var found bool
@@ -162,6 +170,7 @@ func (dbs *DBStorage) GetCounter(ctx context.Context, name string) (int64, bool,
 	return delta, found, nil
 }
 
+// UpdateBatch сохраняет набор метрик одним пакетом запросов; при неизвестном типе возвращает ErrUnknownMetricType.
 func (dbs *DBStorage) UpdateBatch(ctx context.Context, metrics []models.Metrics) error {
 	return withRetry(ctx, func() error {
 		batch := &pgx.Batch{}

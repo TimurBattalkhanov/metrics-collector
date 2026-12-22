@@ -1,3 +1,4 @@
+// Команда server запускает сервер сбора метрик.
 package main
 
 import (

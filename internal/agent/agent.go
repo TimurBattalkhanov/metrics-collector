@@ -1,3 +1,4 @@
+// Package agent собирает метрики и отправляет их на сервер.
 package agent
 
 import (
@@ -16,11 +17,13 @@ import (
 	"go.uber.org/zap"
 )
 
+// Agent отправляет метрики на сервер.
 type Agent struct {
 	client  *resty.Client
 	baseURL string
 }
 
+// NewAgent создаёт агента с HTTP-клиентом client и адресом сервера baseURL.
 func NewAgent(client *resty.Client, baseURL string) *Agent {
 	return &Agent{
 		client:  client,
@@ -87,6 +90,7 @@ func collectSystemMetrics() (map[string]float64, error) {
 	return metrics, nil
 }
 
+// SendBatch отправляет набор метрик на POST /updates; ответ с кодом ошибки считается ошибкой.
 func (a *Agent) SendBatch(ctx context.Context, metrics []models.Metrics) error {
 	resp, err := a.client.
 		R().
@@ -123,6 +127,7 @@ func buildBatch(gauges map[string]float64, pollCount int64) []models.Metrics {
 	return metrics
 }
 
+// RunWorker отправляет наборы метрик из jobs, пока канал не закрыт.
 func (a *Agent) RunWorker(ctx context.Context, jobs <-chan []models.Metrics) {
 	for batch := range jobs {
 		if err := a.SendBatch(ctx, batch); err != nil {
@@ -131,6 +136,7 @@ func (a *Agent) RunWorker(ctx context.Context, jobs <-chan []models.Metrics) {
 	}
 }
 
+// RunCollector каждые interval собирает метрики runtime в s и увеличивает PollCount.
 func RunCollector(ctx context.Context, s *Store, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -145,6 +151,7 @@ func RunCollector(ctx context.Context, s *Store, interval time.Duration) {
 	}
 }
 
+// RunSystemCollector каждые interval собирает в s метрики памяти и процессора.
 func RunSystemCollector(ctx context.Context, s *Store, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -163,6 +170,7 @@ func RunSystemCollector(ctx context.Context, s *Store, interval time.Duration) {
 	}
 }
 
+// RunReporter каждые interval кладёт набор метрик из s в jobs; при отмене ctx закрывает канал.
 func RunReporter(ctx context.Context, s *Store, interval time.Duration, jobs chan<- []models.Metrics) {
 	defer close(jobs)
 	ticker := time.NewTicker(interval)

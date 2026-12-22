@@ -7,6 +7,7 @@ import (
 	"strconv"
 )
 
+// ServerConfig содержит настройки сервера.
 type ServerConfig struct {
 	Address         string
 	StoreInterval   int
@@ -18,6 +19,7 @@ type ServerConfig struct {
 	AuditURL        string
 }
 
+// NewServerConfig читает настройки из флагов и переменных окружения; переменные окружения важнее флагов.
 func NewServerConfig() ServerConfig {
 	var cfg ServerConfig
 	flag.StringVar(&cfg.Address, "a", "localhost:8080", "address and port to run server")
