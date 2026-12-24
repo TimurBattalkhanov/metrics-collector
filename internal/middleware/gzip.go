@@ -2,6 +2,8 @@
 package middleware
 
 import (
+	"bufio"
+	"bytes"
 	"compress/gzip"
 	"io"
 	"net/http"
@@ -20,19 +22,66 @@ var readerPool = sync.Pool{
 	},
 }
 
+// bufReaderPool хранит буферы чтения для gzip.Reader. Тело запроса не умеет читать
+// по одному байту, и без своего буфера gzip.Reader.Reset создавал бы новый на каждый запрос.
+var bufReaderPool = sync.Pool{
+	New: func() any {
+		return bufio.NewReader(nil)
+	},
+}
+
+// emptyGzip — пустой gzip-поток; на него сбрасывается ридер перед возвратом в пул.
+// Сброс на источник без gzip-заголовка не подходит: Reset вернёт ошибку раньше,
+// чем внутренний распаковщик отпустит тело прошлого запроса.
+var emptyGzip = func() []byte {
+	var buf bytes.Buffer
+	gzip.NewWriter(&buf).Close()
+	return buf.Bytes()
+}()
+
+// releaseReader отвязывает ридер от тела запроса, чтобы оно не удерживалось в памяти.
+func releaseReader(reader *gzip.Reader) {
+	reader.Reset(bytes.NewReader(emptyGzip))
+}
+
+// releaseWriter отвязывает writer от http.ResponseWriter запроса.
+func releaseWriter(writer *gzip.Writer) {
+	writer.Reset(io.Discard)
+}
+
+func putReader(reader *gzip.Reader) {
+	releaseReader(reader)
+	readerPool.Put(reader)
+}
+
+func putBufReader(buf *bufio.Reader) {
+	buf.Reset(nil)
+	bufReaderPool.Put(buf)
+}
+
+func putWriter(writer *gzip.Writer) {
+	releaseWriter(writer)
+	writerPool.Put(writer)
+}
+
 type compressReader struct {
 	r      io.ReadCloser
+	buf    *bufio.Reader
 	reader *gzip.Reader
 }
 
 func newCompressReader(r io.ReadCloser) (*compressReader, error) {
+	buf := bufReaderPool.Get().(*bufio.Reader)
+	buf.Reset(r)
 	reader := readerPool.Get().(*gzip.Reader)
-	err := reader.Reset(r)
+	err := reader.Reset(buf)
 	if err != nil {
-		readerPool.Put(reader)
+		putReader(reader)
+		putBufReader(buf)
+		r.Close()
 		return nil, err
 	}
-	return &compressReader{r: r, reader: reader}, nil
+	return &compressReader{r: r, buf: buf, reader: reader}, nil
 }
 
 type compressWriter struct {
@@ -77,18 +126,20 @@ func (c *compressWriter) Close() error {
 		return nil
 	}
 	err := c.writer.Close()
-	writerPool.Put(c.writer)
+	putWriter(c.writer)
 	return err
 }
 
 func (c *compressReader) Read(p []byte) (int, error) { return c.reader.Read(p) }
 
 func (c *compressReader) Close() error {
+	closeErr := c.r.Close()
 	if err := c.reader.Close(); err != nil {
 		return err
 	}
-	readerPool.Put(c.reader)
-	return c.r.Close()
+	putReader(c.reader)
+	putBufReader(c.buf)
+	return closeErr
 }
 
 // GzipMiddleware распаковывает gzip-тело запроса и сжимает JSON- и HTML-ответы, если клиент принимает gzip.

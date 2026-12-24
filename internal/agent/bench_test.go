@@ -10,8 +10,7 @@ func BenchmarkBuildBatch(b *testing.B) {
 	gauges := collect()
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		buildBatch(gauges, 5)
 	}
 }
@@ -21,8 +20,7 @@ func BenchmarkGzipCompressBody(b *testing.B) {
 	metrics := buildBatch(collect(), 5)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := client.R().SetBody(metrics)
 		if err := gzipCompressBody(client, req); err != nil {
 			b.Fatal(err)

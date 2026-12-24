@@ -10,8 +10,7 @@ func BenchmarkCalcHash(b *testing.B) {
 	data := bytes.Repeat([]byte(`{"id":"Alloc","type":"gauge","value":1234567.5},`), 40)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		CalcHash(key, data)
 	}
 }

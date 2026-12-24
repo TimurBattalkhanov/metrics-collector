@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"sync"
@@ -25,16 +26,17 @@ func NewFileObserver(path string) (*FileObserver, error) {
 	}, nil
 }
 
-// Update записывает событие в файл.
-func (f *FileObserver) Update(event Event) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-
+// Update записывает событие в файл. Запись локальная и быстрая, поэтому контекст не используется.
+func (f *FileObserver) Update(_ context.Context, event Event) error {
 	rec, err := json.Marshal(event)
 	if err != nil {
 		return err
 	}
 	rec = append(rec, '\n')
+
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
 	_, err = f.file.Write(rec)
 	return err
 }

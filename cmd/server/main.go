@@ -3,11 +3,10 @@ package main
 
 import (
 	"context"
-	"net/http"
-	_ "net/http/pprof"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"go.uber.org/zap"
 )
@@ -29,19 +28,25 @@ func main() {
 		zap.S().Fatalw("failed to init storage", "error", err)
 	}
 
-	auditor, closeAudit := newAudit(cfg)
+	auditor, closeAudit, err := newAudit(cfg)
+	if err != nil {
+		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		if closeErr := closeStore(shutCtx); closeErr != nil {
+			zap.S().Errorw("failed to close store", "error", closeErr)
+		}
+		cancel()
+		zap.S().Fatalw("failed to init auditor", "error", err)
+	}
 
 	srv := newServer(cfg, store, db, logger, auditor)
 	go runServer(srv)
 
-	go func() {
-		err := http.ListenAndServe("localhost:6060", nil)
-		if err != nil {
-			zap.S().Errorw("failed to start profiling http server", "error", err)
-		}
-	}()
+	pprofSrv := newPprofServer(cfg)
+	if pprofSrv != nil {
+		go runPprofServer(pprofSrv)
+	}
 
 	<-ctx.Done()
 
-	shutdown(srv, closeStore, closeAudit)
+	shutdown(srv, pprofSrv, closeStore, closeAudit)
 }

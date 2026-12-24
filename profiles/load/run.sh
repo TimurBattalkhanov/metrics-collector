@@ -3,7 +3,7 @@
 # Использование: profiles/load/run.sh base|result
 #
 # Перед запуском сервер должен быть поднят так:
-#   go run ./cmd/server -a localhost:8080 -f "" -k ""
+#   go run ./cmd/server -a localhost:8080 -f "" -k "" -pprof-address localhost:6060
 set -e
 
 NAME="${1:?укажите имя профиля: base или result}"

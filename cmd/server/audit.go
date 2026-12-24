@@ -1,29 +1,45 @@
 package main
 
 import (
+	"context"
+	"errors"
+
 	"github.com/TimurBattalkhanov/metrics-collector/internal/audit"
-	"go.uber.org/zap"
 )
 
-func newAudit(cfg ServerConfig) (*audit.RequestAudit, func() error) {
-	auditor := audit.RequestAudit{}
-	closeAudit := func() error {
+// newAudit создаёт аудит запросов по настройкам. Возвращённую функцию нужно вызвать при завершении:
+// она дожидается доставки принятых событий и закрывает файл аудита.
+func newAudit(cfg ServerConfig) (*audit.RequestAudit, func(context.Context) error, error) {
+	// Сначала создаём всех получателей и только потом регистрируем:
+	// регистрация запускает горутины, а при ошибке их не должно остаться.
+	var observers []audit.RequestObserver
+	closeFile := func() error {
 		return nil
 	}
 
+	if cfg.AuditURL != "" {
+		httpObserver, err := audit.NewHTTPObserver(cfg.AuditURL)
+		if err != nil {
+			return nil, nil, err
+		}
+		observers = append(observers, httpObserver)
+	}
 	if cfg.AuditFile != "" {
 		fileObserver, err := audit.NewFileObserver(cfg.AuditFile)
 		if err != nil {
-			zap.S().Fatalw("failed to init audit file", "error", err)
+			return nil, nil, err
 		}
-		closeAudit = func() error {
-			return fileObserver.Close()
-		}
-		auditor.Register(fileObserver)
+		closeFile = fileObserver.Close
+		observers = append(observers, fileObserver)
 	}
-	if cfg.AuditURL != "" {
-		httpObserver := audit.NewHTTPObserver(cfg.AuditURL)
-		auditor.Register(httpObserver)
+
+	auditor := &audit.RequestAudit{}
+	for _, observer := range observers {
+		auditor.Register(observer)
 	}
-	return &auditor, closeAudit
+
+	closeAudit := func(ctx context.Context) error {
+		return errors.Join(auditor.Shutdown(ctx), closeFile())
+	}
+	return auditor, closeAudit, nil
 }

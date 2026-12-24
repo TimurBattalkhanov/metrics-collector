@@ -30,8 +30,7 @@ func BenchmarkGzipMiddleware(b *testing.B) {
 	h := GzipMiddleware(benchHandler)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/updates", bytes.NewReader(body))
 		req.Header.Set("Content-Encoding", "gzip")
 		req.Header.Set("Accept-Encoding", "gzip")
@@ -47,8 +46,7 @@ func BenchmarkHashMiddleware(b *testing.B) {
 	h := HashMiddleware(key)(benchHandler)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/updates", bytes.NewReader(body))
 		req.Header.Set("HashSHA256", hash)
 		h.ServeHTTP(httptest.NewRecorder(), req)

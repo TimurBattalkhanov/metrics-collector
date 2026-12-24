@@ -39,8 +39,7 @@ func BenchmarkUpdatePostHandler(b *testing.B) {
 	body := `{"id":"Alloc","type":"gauge","value":1234567.5}`
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/update", strings.NewReader(body))
 		router.ServeHTTP(httptest.NewRecorder(), req)
 	}
@@ -51,8 +50,7 @@ func BenchmarkBatchUpdatePostHandler(b *testing.B) {
 	body := benchBatch(b, 40)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/updates", strings.NewReader(body))
 		router.ServeHTTP(httptest.NewRecorder(), req)
 	}
@@ -65,8 +63,7 @@ func BenchmarkValuePostHandler(b *testing.B) {
 	body := `{"id":"Alloc","type":"gauge"}`
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		req := httptest.NewRequest(http.MethodPost, "/value", strings.NewReader(body))
 		router.ServeHTTP(httptest.NewRecorder(), req)
 	}

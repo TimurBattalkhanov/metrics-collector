@@ -24,7 +24,8 @@ func runServer(srv *http.Server) {
 	}
 }
 
-func shutdown(srv *http.Server, closeStore func(context.Context) error, closeAudit func() error) {
+// shutdown останавливает серверы и закрывает аудит и хранилище. pprofSrv равен nil, если профилирование выключено.
+func shutdown(srv, pprofSrv *http.Server, closeStore, closeAudit func(context.Context) error) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -32,7 +33,13 @@ func shutdown(srv *http.Server, closeStore func(context.Context) error, closeAud
 	if err != nil {
 		zap.S().Errorw("failed to shutdown server", "error", err)
 	}
-	err = closeAudit()
+	if pprofSrv != nil {
+		err = pprofSrv.Shutdown(shutdownCtx)
+		if err != nil {
+			zap.S().Errorw("failed to shutdown profiling server", "error", err)
+		}
+	}
+	err = closeAudit(shutdownCtx)
 	if err != nil {
 		zap.S().Errorw("failed to close audit", "error", err)
 	}
