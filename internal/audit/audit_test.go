@@ -11,6 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// testWorkers — число горутин доставки в тестах, где порядок событий не важен.
+const testWorkers = 4
+
 // fakeObserver запоминает полученные события.
 type fakeObserver struct {
 	mu     sync.Mutex
@@ -60,8 +63,8 @@ func TestRequestAudit_NotifyAllObservers(t *testing.T) {
 	event := Event{Timestamp: 12345678, Metrics: []string{"Alloc", "Frees"}, IPAddress: "192.168.0.42"}
 
 	auditor := &RequestAudit{}
-	auditor.Register(first)
-	auditor.Register(second)
+	auditor.Register(first, testWorkers)
+	auditor.Register(second, testWorkers)
 	auditor.Notify(event)
 	shutdown(t, auditor)
 
@@ -75,8 +78,8 @@ func TestRequestAudit_ObserverErrorDoesNotStopOthers(t *testing.T) {
 	event := Event{Timestamp: 1, Metrics: []string{"PollCount"}, IPAddress: "10.0.0.1"}
 
 	auditor := &RequestAudit{}
-	auditor.Register(failing)
-	auditor.Register(healthy)
+	auditor.Register(failing, testWorkers)
+	auditor.Register(healthy, testWorkers)
 	auditor.Notify(event)
 	shutdown(t, auditor)
 
@@ -99,7 +102,7 @@ func TestRequestAudit_EveryNotifyIsDelivered(t *testing.T) {
 	second := Event{Timestamp: 2, Metrics: []string{"Frees"}, IPAddress: "10.0.0.2"}
 
 	auditor := &RequestAudit{}
-	auditor.Register(observer)
+	auditor.Register(observer, testWorkers)
 	auditor.Notify(first)
 	auditor.Notify(second)
 	shutdown(t, auditor)
@@ -114,8 +117,8 @@ func TestRequestAudit_SlowObserverDoesNotBlock(t *testing.T) {
 	event := Event{Timestamp: 1, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}
 
 	auditor := &RequestAudit{}
-	auditor.Register(slow)
-	auditor.Register(healthy)
+	auditor.Register(slow, testWorkers)
+	auditor.Register(healthy, testWorkers)
 
 	// Notify не должен ждать зависшего получателя.
 	notified := make(chan struct{})
@@ -138,12 +141,30 @@ func TestRequestAudit_SlowObserverDoesNotBlock(t *testing.T) {
 	assert.Equal(t, []Event{event}, slow.received())
 }
 
-func TestRequestAudit_FullQueueDropsEvents(t *testing.T) {
-	slow := &blockingObserver{release: make(chan struct{})}
-	const total = queueSize + workersPerObserver + 100
+func TestRequestAudit_SingleWorkerKeepsOrder(t *testing.T) {
+	const total = 500
+	observer := &fakeObserver{}
 
 	auditor := &RequestAudit{}
-	auditor.Register(slow)
+	auditor.Register(observer, 1)
+
+	want := make([]Event, 0, total)
+	for i := 0; i < total; i++ {
+		event := Event{Timestamp: int64(i)}
+		want = append(want, event)
+		auditor.Notify(event)
+	}
+	shutdown(t, auditor)
+
+	assert.Equal(t, want, observer.received())
+}
+
+func TestRequestAudit_FullQueueDropsEvents(t *testing.T) {
+	slow := &blockingObserver{release: make(chan struct{})}
+	const total = queueSize + testWorkers + 100
+
+	auditor := &RequestAudit{}
+	auditor.Register(slow, testWorkers)
 
 	notified := make(chan struct{})
 	go func() {
@@ -164,14 +185,14 @@ func TestRequestAudit_FullQueueDropsEvents(t *testing.T) {
 	// В очередь помещается queueSize событий, ещё по одному могут держать горутины доставки.
 	got := len(slow.received())
 	assert.GreaterOrEqual(t, got, queueSize)
-	assert.LessOrEqual(t, got, queueSize+workersPerObserver)
+	assert.LessOrEqual(t, got, queueSize+testWorkers)
 }
 
 func TestRequestAudit_ShutdownTimeoutCancelsDelivery(t *testing.T) {
 	stuck := &blockingObserver{release: make(chan struct{})}
 
 	auditor := &RequestAudit{}
-	auditor.Register(stuck)
+	auditor.Register(stuck, testWorkers)
 	auditor.Notify(Event{Timestamp: 1})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
@@ -186,12 +207,12 @@ func TestRequestAudit_UseAfterShutdown(t *testing.T) {
 	observer := &fakeObserver{}
 
 	auditor := &RequestAudit{}
-	auditor.Register(observer)
+	auditor.Register(observer, testWorkers)
 	shutdown(t, auditor)
 
 	assert.NotPanics(t, func() {
 		auditor.Notify(Event{Timestamp: 1})
-		auditor.Register(&fakeObserver{})
+		auditor.Register(&fakeObserver{}, testWorkers)
 	})
 	shutdown(t, auditor)
 	assert.Empty(t, observer.received())
@@ -205,7 +226,7 @@ func TestRequestAudit_ConcurrentRegisterAndNotify(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			auditor.Register(&fakeObserver{})
+			auditor.Register(&fakeObserver{}, testWorkers)
 		}()
 		go func() {
 			defer wg.Done()

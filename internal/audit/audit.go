@@ -8,17 +8,14 @@ import (
 	"go.uber.org/zap"
 )
 
-const (
-	// queueSize — размер очереди событий каждого получателя.
-	queueSize = 1024
-	// workersPerObserver — сколько горутин доставляет события одному получателю.
-	workersPerObserver = 4
-)
+// queueSize — размер очереди событий каждого получателя.
+const queueSize = 1024
 
 // RequestObserver описывает получателя событий аудита.
 type RequestObserver interface {
 	// Update обрабатывает одно событие. Отмена ctx должна прерывать обработку.
-	// Метод вызывается из нескольких горутин одновременно.
+	// Если получатель зарегистрирован с несколькими горутинами доставки,
+	// метод вызывается из них одновременно.
 	Update(ctx context.Context, event Event) error
 }
 
@@ -47,14 +44,21 @@ type Event struct {
 	IPAddress string   `json:"ip_address"`
 }
 
-// Register добавляет получателя событий и запускает для него горутины доставки.
+// Register добавляет получателя событий и запускает для него workers горутин доставки
+// (если workers меньше 1, запускается одна).
+//
+// С одной горутиной получатель видит события в том порядке, в котором они попали в очередь.
+// С несколькими доставка идёт параллельно, но порядок не гарантируется.
 // После Shutdown ничего не делает.
-func (ra *RequestAudit) Register(o RequestObserver) {
+func (ra *RequestAudit) Register(o RequestObserver, workers int) {
 	ra.mu.Lock()
 	defer ra.mu.Unlock()
 
 	if ra.closed {
 		return
+	}
+	if workers < 1 {
+		workers = 1
 	}
 	if ra.cancel == nil {
 		ra.ctx, ra.cancel = context.WithCancel(context.Background())
@@ -62,7 +66,7 @@ func (ra *RequestAudit) Register(o RequestObserver) {
 
 	queue := make(chan Event, queueSize)
 	ra.queues = append(ra.queues, queue)
-	for i := 0; i < workersPerObserver; i++ {
+	for i := 0; i < workers; i++ {
 		ra.wg.Add(1)
 		go ra.deliver(ra.ctx, o, queue)
 	}

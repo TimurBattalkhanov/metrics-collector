@@ -439,7 +439,7 @@ func TestRouter_Audit(t *testing.T) {
 
 			observer := &fakeAuditObserver{}
 			auditor := &audit.RequestAudit{}
-			auditor.Register(observer)
+			auditor.Register(observer, 1)
 
 			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
 			req.RemoteAddr = "192.168.0.42:54321"
