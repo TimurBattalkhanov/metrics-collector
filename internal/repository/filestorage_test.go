@@ -32,10 +32,10 @@ func TestFileStorageSaveAndLoad(t *testing.T) {
 	wantCounters := map[string]int64{"PollCount": 5}
 
 	if got, _ := restored.GetGauges(ctx); !reflect.DeepEqual(got, wantGauges) {
-		t.Errorf("gauges: получили %v, ожидали %v", got, wantGauges)
+		t.Errorf("gauges: got %v, expected %v", got, wantGauges)
 	}
 	if got, _ := restored.GetCounters(ctx); !reflect.DeepEqual(got, wantCounters) {
-		t.Errorf("counters: получили %v, ожидали %v", got, wantCounters)
+		t.Errorf("counters: got %v, expected %v", got, wantCounters)
 	}
 }
 
@@ -104,13 +104,13 @@ func TestFileStorageLoad(t *testing.T) {
 			err := store.Load(ctx)
 
 			if (err != nil) != tt.wantErr {
-				t.Errorf("ошибка: получили %v, ожидали ошибку: %v", err, tt.wantErr)
+				t.Errorf("error: got %v, expected error: %v", err, tt.wantErr)
 			}
 			if got, _ := store.GetGauges(ctx); !reflect.DeepEqual(got, tt.wantGauges) {
-				t.Errorf("gauges: получили %v, ожидали %v", got, tt.wantGauges)
+				t.Errorf("gauges: got %v, expected %v", got, tt.wantGauges)
 			}
 			if got, _ := store.GetCounters(ctx); !reflect.DeepEqual(got, tt.wantCounters) {
-				t.Errorf("counters: получили %v, ожидали %v", got, tt.wantCounters)
+				t.Errorf("counters: got %v, expected %v", got, tt.wantCounters)
 			}
 		})
 	}
@@ -134,7 +134,7 @@ func TestFileStorageLoadDoesNotRewriteFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(data) != content {
-		t.Errorf("файл: получили %q, ожидали %q", data, content)
+		t.Errorf("file: got %q, expected %q", data, content)
 	}
 }
 
@@ -176,7 +176,7 @@ func TestFileStorageSyncSave(t *testing.T) {
 			data, err := os.ReadFile(path)
 			if tt.wantFile == "" {
 				if !os.IsNotExist(err) {
-					t.Errorf("файл не должен был создаться, ошибка: %v", err)
+					t.Errorf("file must not be created, error: %v", err)
 				}
 				return
 			}
@@ -184,7 +184,7 @@ func TestFileStorageSyncSave(t *testing.T) {
 				t.Fatal(err)
 			}
 			if string(data) != tt.wantFile {
-				t.Errorf("файл: получили %q, ожидали %q", data, tt.wantFile)
+				t.Errorf("file: got %q, expected %q", data, tt.wantFile)
 			}
 		})
 	}
@@ -232,7 +232,7 @@ func TestFileStorageUpdateBatch(t *testing.T) {
 			data, err := os.ReadFile(path)
 			if tt.wantFile == "" {
 				if !os.IsNotExist(err) {
-					t.Errorf("файл не должен был создаться, ошибка: %v", err)
+					t.Errorf("file must not be created, error: %v", err)
 				}
 				return
 			}
@@ -240,7 +240,7 @@ func TestFileStorageUpdateBatch(t *testing.T) {
 				t.Fatal(err)
 			}
 			if string(data) != tt.wantFile {
-				t.Errorf("файл: получили %q, ожидали %q", data, tt.wantFile)
+				t.Errorf("file: got %q, expected %q", data, tt.wantFile)
 			}
 		})
 	}

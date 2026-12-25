@@ -24,7 +24,7 @@ func TestCollect(t *testing.T) {
 
 	for _, name := range []string{"Alloc", "HeapInuse", "Sys", "RandomValue"} {
 		if _, ok := gauges[name]; !ok {
-			t.Errorf("метрика %s не собрана", name)
+			t.Errorf("metric %s is not collected", name)
 		}
 	}
 }
@@ -36,10 +36,10 @@ func TestCollectSystem(t *testing.T) {
 	}
 
 	if gauges["TotalMemory"] <= 0 {
-		t.Errorf("TotalMemory должна быть больше 0, получено %v", gauges["TotalMemory"])
+		t.Errorf("TotalMemory must be greater than 0, got %v", gauges["TotalMemory"])
 	}
 	if _, ok := gauges["FreeMemory"]; !ok {
-		t.Errorf("метрика FreeMemory не собрана")
+		t.Errorf("metric FreeMemory is not collected")
 	}
 
 	cpus := 0
@@ -49,17 +49,17 @@ func TestCollectSystem(t *testing.T) {
 		}
 	}
 	if cpus == 0 {
-		t.Fatalf("не собрано ни одной метрики CPUutilization")
+		t.Fatalf("no CPUutilization metrics collected")
 	}
 
 	for i := 1; i <= cpus; i++ {
 		name := "CPUutilization" + strconv.Itoa(i)
 		if _, ok := gauges[name]; !ok {
-			t.Errorf("метрика %s не собрана", name)
+			t.Errorf("metric %s is not collected", name)
 		}
 	}
 	if _, ok := gauges["CPUutilization0"]; ok {
-		t.Errorf("нумерация CPUutilization должна начинаться с 1")
+		t.Errorf("CPUutilization numbering must start from 1")
 	}
 }
 

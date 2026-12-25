@@ -7,13 +7,14 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/TimurBattalkhanov/metrics-collector/internal/audit"
 	"github.com/TimurBattalkhanov/metrics-collector/internal/handler"
 	storage "github.com/TimurBattalkhanov/metrics-collector/internal/repository"
 	"go.uber.org/zap"
 )
 
-func newServer(cfg ServerConfig, store storage.Storage, db *sql.DB, logger *zap.SugaredLogger) *http.Server {
-	return &http.Server{Addr: cfg.Address, Handler: handler.NewRouter(store, db, logger, cfg.Key)}
+func newServer(cfg ServerConfig, store storage.Storage, db *sql.DB, logger *zap.SugaredLogger, auditor *audit.RequestAudit) *http.Server {
+	return &http.Server{Addr: cfg.Address, Handler: handler.NewRouter(store, db, logger, auditor, cfg.Key)}
 }
 
 func runServer(srv *http.Server) {
@@ -23,13 +24,17 @@ func runServer(srv *http.Server) {
 	}
 }
 
-func shutdown(srv *http.Server, closeStore func(context.Context) error) {
+func shutdown(srv *http.Server, closeStore func(context.Context) error, closeAudit func() error) {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	err := srv.Shutdown(shutdownCtx)
 	if err != nil {
 		zap.S().Errorw("failed to shutdown server", "error", err)
+	}
+	err = closeAudit()
+	if err != nil {
+		zap.S().Errorw("failed to close audit", "error", err)
 	}
 	err = closeStore(shutdownCtx)
 	if err != nil {
