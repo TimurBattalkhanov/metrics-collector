@@ -1,3 +1,4 @@
+// Package migrations содержит SQL-миграции базы данных, встроенные в исполняемый файл.
 package migrations
 
 import (
@@ -13,6 +14,7 @@ import (
 //go:embed *.sql
 var fs embed.FS
 
+// Apply применяет к базе db все ещё не применённые миграции.
 func Apply(db *sql.DB) error {
 	src, err := iofs.New(fs, ".")
 	if err != nil {

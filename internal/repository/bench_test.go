@@ -26,8 +26,7 @@ func BenchmarkMemStorageUpdateBatch(b *testing.B) {
 	metrics := benchMetrics(40)
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		if err := store.UpdateBatch(ctx, metrics); err != nil {
 			b.Fatal(err)
 		}
@@ -42,8 +41,7 @@ func BenchmarkMemStorageGetGauges(b *testing.B) {
 	}
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		if _, err := store.GetGauges(ctx); err != nil {
 			b.Fatal(err)
 		}
@@ -58,8 +56,7 @@ func BenchmarkFileStorageSave(b *testing.B) {
 	}
 
 	b.ReportAllocs()
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		if err := store.Save(ctx); err != nil {
 			b.Fatal(err)
 		}

@@ -12,6 +12,7 @@ func retryAfter(retryDelays []time.Duration) resty.RetryAfterFunc {
 	}
 }
 
+// NewClient создаёт HTTP-клиент с gzip, повторами по retryDelays и подписью запросов при непустом key.
 func NewClient(key string, retryDelays []time.Duration) *resty.Client {
 	c := resty.New().
 		SetTimeout(time.Second).

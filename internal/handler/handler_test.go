@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -395,10 +396,13 @@ func TestRouter_EmptyKey(t *testing.T) {
 }
 
 type fakeAuditObserver struct {
+	mu     sync.Mutex
 	events []audit.Event
 }
 
-func (f *fakeAuditObserver) Update(event audit.Event) error {
+func (f *fakeAuditObserver) Update(_ context.Context, event audit.Event) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.events = append(f.events, event)
 	return nil
 }
@@ -435,7 +439,7 @@ func TestRouter_Audit(t *testing.T) {
 
 			observer := &fakeAuditObserver{}
 			auditor := &audit.RequestAudit{}
-			auditor.Register(observer)
+			auditor.Register(observer, 1)
 
 			req := httptest.NewRequest(tt.method, tt.path, strings.NewReader(tt.body))
 			req.RemoteAddr = "192.168.0.42:54321"
@@ -444,6 +448,11 @@ func TestRouter_Audit(t *testing.T) {
 			before := time.Now().Unix()
 			NewRouter(store, nil, zap.NewNop().Sugar(), auditor, "").ServeHTTP(rec, req)
 			after := time.Now().Unix()
+
+			// Аудит доставляется асинхронно: дожидаемся доставки перед проверками.
+			if err := auditor.Shutdown(context.Background()); err != nil {
+				t.Fatal(err)
+			}
 
 			res := rec.Result()
 			defer res.Body.Close()

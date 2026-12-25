@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,10 +30,10 @@ func TestFileObserver_WritesEachEventOnNewLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := observer.Update(Event{Timestamp: 12345678, Metrics: []string{"Alloc", "Frees"}, IPAddress: "192.168.0.42"}); err != nil {
+	if err := observer.Update(context.Background(), Event{Timestamp: 12345678, Metrics: []string{"Alloc", "Frees"}, IPAddress: "192.168.0.42"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := observer.Update(Event{Timestamp: 12345679, Metrics: []string{"PollCount"}, IPAddress: "192.168.0.43"}); err != nil {
+	if err := observer.Update(context.Background(), Event{Timestamp: 12345679, Metrics: []string{"PollCount"}, IPAddress: "192.168.0.43"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := observer.Close(); err != nil {
@@ -55,7 +56,7 @@ func TestFileObserver_AppendsToExistingFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := observer.Update(Event{Timestamp: ts, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}); err != nil {
+		if err := observer.Update(context.Background(), Event{Timestamp: ts, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}); err != nil {
 			t.Fatal(err)
 		}
 		if err := observer.Close(); err != nil {
@@ -85,7 +86,7 @@ func TestFileObserver_ConcurrentUpdates(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := observer.Update(Event{Timestamp: 1, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}); err != nil {
+			if err := observer.Update(context.Background(), Event{Timestamp: 1, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}); err != nil {
 				t.Error(err)
 			}
 		}()
@@ -124,5 +125,5 @@ func TestFileObserver_UpdateAfterCloseReturnsError(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	assert.Error(t, observer.Update(Event{Timestamp: 1, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}))
+	assert.Error(t, observer.Update(context.Background(), Event{Timestamp: 1, Metrics: []string{"Alloc"}, IPAddress: "10.0.0.1"}))
 }

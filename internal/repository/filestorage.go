@@ -12,12 +12,14 @@ import (
 	"go.uber.org/zap"
 )
 
+// FileStorage оборачивает другое хранилище и сохраняет его метрики в файл.
 type FileStorage struct {
 	store    Storage
 	path     string
 	syncSave bool
 }
 
+// NewFileStorage создаёт хранилище с файлом path; при syncSave файл пишется после каждого обновления.
 func NewFileStorage(storage Storage, path string, syncSave bool) *FileStorage {
 	return &FileStorage{
 		path:     path,
@@ -26,6 +28,7 @@ func NewFileStorage(storage Storage, path string, syncSave bool) *FileStorage {
 	}
 }
 
+// RunIntervalSave сохраняет метрики в файл каждые interval, пока не отменён ctx.
 func (fs *FileStorage) RunIntervalSave(ctx context.Context, interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
@@ -42,6 +45,7 @@ func (fs *FileStorage) RunIntervalSave(ctx context.Context, interval time.Durati
 	}
 }
 
+// Save записывает все метрики в файл.
 func (fs *FileStorage) Save(ctx context.Context) error {
 	gauges, err := fs.store.GetGauges(ctx)
 	if err != nil {
@@ -82,6 +86,7 @@ func (fs *FileStorage) Save(ctx context.Context) error {
 	return nil
 }
 
+// Load читает метрики из файла в хранилище; отсутствие файла не считается ошибкой.
 func (fs *FileStorage) Load(ctx context.Context) error {
 	c, err := newConsumer(fs.path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -190,6 +195,7 @@ func (c *consumer) close() error {
 	return c.file.Close()
 }
 
+// UpdateGauge заменяет значение метрики типа Gauge и возвращает его.
 func (fs *FileStorage) UpdateGauge(ctx context.Context, id string, value float64) (float64, error) {
 	v, err := fs.store.UpdateGauge(ctx, id, value)
 	if err != nil {
@@ -203,6 +209,7 @@ func (fs *FileStorage) UpdateGauge(ctx context.Context, id string, value float64
 	return v, nil
 }
 
+// UpdateCounter прибавляет value к метрике типа Counter и возвращает сумму.
 func (fs *FileStorage) UpdateCounter(ctx context.Context, id string, value int64) (int64, error) {
 	v, err := fs.store.UpdateCounter(ctx, id, value)
 	if err != nil {
@@ -216,22 +223,27 @@ func (fs *FileStorage) UpdateCounter(ctx context.Context, id string, value int64
 	return v, nil
 }
 
+// GetGauges возвращает все метрики типа Gauge в виде имя - значение.
 func (fs *FileStorage) GetGauges(ctx context.Context) (map[string]float64, error) {
 	return fs.store.GetGauges(ctx)
 }
 
+// GetCounters возвращает все метрики типа Counter в виде имя - значение.
 func (fs *FileStorage) GetCounters(ctx context.Context) (map[string]int64, error) {
 	return fs.store.GetCounters(ctx)
 }
 
+// GetGauge возвращает значение метрики типа Gauge и false, если её нет.
 func (fs *FileStorage) GetGauge(ctx context.Context, name string) (float64, bool, error) {
 	return fs.store.GetGauge(ctx, name)
 }
 
+// GetCounter возвращает значение метрики типа Counter и false, если её нет.
 func (fs *FileStorage) GetCounter(ctx context.Context, name string) (int64, bool, error) {
 	return fs.store.GetCounter(ctx, name)
 }
 
+// UpdateBatch сохраняет набор метрик за один вызов.
 func (fs *FileStorage) UpdateBatch(ctx context.Context, metrics []models.Metrics) error {
 	if err := fs.store.UpdateBatch(ctx, metrics); err != nil {
 		return err

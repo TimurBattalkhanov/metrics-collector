@@ -7,6 +7,7 @@ import (
 	"strconv"
 )
 
+// ServerConfig содержит настройки сервера.
 type ServerConfig struct {
 	Address         string
 	StoreInterval   int
@@ -16,8 +17,10 @@ type ServerConfig struct {
 	Key             string
 	AuditFile       string
 	AuditURL        string
+	PprofAddress    string
 }
 
+// NewServerConfig читает настройки из флагов и переменных окружения; переменные окружения важнее флагов.
 func NewServerConfig() ServerConfig {
 	var cfg ServerConfig
 	flag.StringVar(&cfg.Address, "a", "localhost:8080", "address and port to run server")
@@ -28,6 +31,7 @@ func NewServerConfig() ServerConfig {
 	flag.StringVar(&cfg.Key, "k", "", "secret key")
 	flag.StringVar(&cfg.AuditFile, "audit-file", "", "audit file path")
 	flag.StringVar(&cfg.AuditURL, "audit-url", "", "audit url")
+	flag.StringVar(&cfg.PprofAddress, "pprof-address", "", "address and port of pprof server, empty disables profiling")
 	flag.Parse()
 
 	if address, ok := os.LookupEnv("ADDRESS"); ok {
@@ -72,6 +76,10 @@ func NewServerConfig() ServerConfig {
 
 	if auditURL, ok := os.LookupEnv("AUDIT_URL"); ok {
 		cfg.AuditURL = auditURL
+	}
+
+	if pprofAddress, ok := os.LookupEnv("PPROF_ADDRESS"); ok {
+		cfg.PprofAddress = pprofAddress
 	}
 
 	return cfg

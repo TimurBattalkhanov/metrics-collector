@@ -7,6 +7,7 @@ import (
 	"strconv"
 )
 
+// AgentConfig содержит настройки агента.
 type AgentConfig struct {
 	Address        string
 	ReportInterval int
@@ -15,6 +16,7 @@ type AgentConfig struct {
 	RateLimit      int
 }
 
+// NewAgentConfig читает настройки из флагов и переменных окружения; переменные окружения важнее флагов.
 func NewAgentConfig() AgentConfig {
 	var cfg AgentConfig
 

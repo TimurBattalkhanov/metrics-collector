@@ -1,3 +1,4 @@
+// Package handler содержит HTTP-хендлеры сервера сбора метрик и роутер с маршрутами.
 package handler
 
 import (
@@ -20,6 +21,7 @@ import (
 	"go.uber.org/zap"
 )
 
+// NewRouter создаёт роутер с маршрутами, логированием и gzip; при непустом key проверяется подпись.
 func NewRouter(s repository.Storage, db *sql.DB, logger *zap.SugaredLogger, auditor *audit.RequestAudit, key string) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middlewares.HTTPLogging(logger))
@@ -38,6 +40,8 @@ func NewRouter(s repository.Storage, db *sql.DB, logger *zap.SugaredLogger, audi
 	return r
 }
 
+// UpdateHandler реализует POST /update/{type}/{name}/{value}: сохраняет метрику из адреса запроса.
+// Коды ответа: 200, 400 (неизвестный тип или значение не число), 500.
 func UpdateHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
@@ -80,6 +84,8 @@ func UpdateHandler(s repository.Storage, auditor *audit.RequestAudit) http.Handl
 	}
 }
 
+// GetHandler реализует GET /value/{type}/{name}: возвращает значение метрики текстом.
+// Коды ответа: 200, 400 (неизвестный тип), 404 (метрики нет), 500.
 func GetHandler(s repository.Storage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		metricType := chi.URLParam(r, "type")
@@ -120,6 +126,8 @@ func GetHandler(s repository.Storage) http.HandlerFunc {
 	}
 }
 
+// DefaultHandler реализует GET /: возвращает HTML-таблицу со всеми метриками.
+// Коды ответа: 200, 500.
 func DefaultHandler(s repository.Storage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 
@@ -153,6 +161,8 @@ func DefaultHandler(s repository.Storage) http.HandlerFunc {
 	}
 }
 
+// UpdatePostHandler реализует POST /update: сохраняет метрику из JSON и возвращает её с актуальным значением.
+// Коды ответа: 200, 400 (некорректный JSON, неизвестный тип, нет delta или value), 500.
 func UpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req models.Metrics
@@ -206,6 +216,8 @@ func UpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) http.H
 	}
 }
 
+// ValuePostHandler реализует POST /value: по полям id и type возвращает метрику в JSON.
+// Коды ответа: 200, 400 (некорректный JSON, неизвестный тип), 404 (метрики нет), 500.
 func ValuePostHandler(s repository.Storage) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req models.Metrics
@@ -256,6 +268,8 @@ func ValuePostHandler(s repository.Storage) http.HandlerFunc {
 	}
 }
 
+// BatchUpdatePostHandler реализует POST /updates: сохраняет массив метрик из JSON, тело ответа пустое.
+// Коды ответа: 200, 400 (некорректный JSON, неизвестный тип, нет delta или value), 500.
 func BatchUpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var metrics []models.Metrics
@@ -305,6 +319,8 @@ func BatchUpdatePostHandler(s repository.Storage, auditor *audit.RequestAudit) h
 	}
 }
 
+// PingHandler реализует GET /ping: проверяет соединение с базой данных.
+// Коды ответа: 200 (база доступна или не настроена), 500.
 func PingHandler(db *sql.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if db == nil {
